@@ -958,6 +958,8 @@ function bindPuzzle(P){
 }
 
 /* ---------- 登入與記錄 ---------- */
+/* ★ 放在 GitHub Pages 時：把 Apps Script 部署後的「網頁應用程式網址」貼在下面的引號裡 */
+const API_URL = "https://script.google.com/macros/s/AKfycbwYnlPwMee3RqT9C6sWmETi15S3qJELApGSD1rSwzpm06xtH8ZnZhQM6UUUiFTeL6l7/exec";
 const ROSTER = {"801":31};
 const HAS_GAS = typeof google!=="undefined" && google.script && google.script.run;
 /* 本機預覽（沒有 Apps Script）時用的假後端 */
@@ -965,7 +967,14 @@ const mock = {rows:[], board(cls){const seats={};for(let i=1;i<=ROSTER[cls];i++)
   this.rows.forEach(r=>{const s=seats[r.seat];s.rounds++;s.correct+=r.correct;s.total+=r.total;const k=r.seat+"-"+r.unit;sets[k]=sets[k]||new Set();(r.right||[]).forEach(w=>sets[k].add(w.toLowerCase()))});
   Object.keys(sets).forEach(k=>{const[a,b]=k.split("-");seats[a].mastered[b]=sets[k].size});
   return {cls,unitWords:{4:UNITS[4].words.length,5:UNITS[5].words.length,6:UNITS[6].words.length},seats,updated:new Date().toISOString()}}};
-function api(fn,...args){
+async function api(fn,...args){
+  if(!HAS_GAS && API_URL){
+    const body = fn==="login" ? {action:"login",cls:args[0],seat:args[1]} : fn==="record" ? {action:"record",r:args[0]} : {action:"board",cls:args[0]};
+    const res = await fetch(API_URL,{method:"POST",body:JSON.stringify(body)});
+    const out = await res.json();
+    if(!out.ok) throw new Error(out.error||"伺服器錯誤");
+    return out.data;
+  }
   if(!HAS_GAS) return new Promise(res=>setTimeout(()=>{
     if(fn==="login") res({student:{cls:args[0],seat:+args[1]},board:mock.board(args[0])});
     else if(fn==="record"){mock.rows.push(args[0]);res(mock.board(args[0].cls))}
@@ -1000,6 +1009,7 @@ function renderLogin(){
   $("#login").innerHTML = `<div class="login-card">
     <h2>801英語單字</h2>
     <p class="login-sub">選好班級和座號就可以開始，練習成績會記錄下來。</p>
+    ${!HAS_GAS&&!API_URL?`<p class="login-err">示範模式：還沒設定 API_URL，練習成績不會儲存。</p>`:""}
     <label class="field" for="clsSel">班級</label>
     <select id="clsSel">${Object.keys(ROSTER).map(c=>`<option value="${c}">${c}</option>`).join("")}</select>
     <div class="field">座號</div>
